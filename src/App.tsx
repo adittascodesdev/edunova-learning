@@ -1,4 +1,5 @@
-
+import AuthScreen from "./components/AuthScreen";
+import { useAuth } from "./lib/AuthContext";
 import { useEffect, useMemo, useState } from 'react'
 import {
   GraduationCap, LayoutDashboard, BookOpen, Library,
@@ -17,7 +18,7 @@ import {
   Activity, BookCheck, MonitorPlay, CircleUserRound
 } from 'lucide-react'
 
-import { testSupabaseConnection } from './lib/testConnection'
+import { testSupabaseConnection } from "./testConnection";
 
 type Theme = 'light' | 'dark' | 'purple' | 'emerald'
 type Language = 'bn' | 'en'
@@ -76,6 +77,13 @@ function App() {
   const [language, setLanguage] = useState<Language>(() =>
     localStorage.getItem('edunova-language') === 'en' ? 'en' : 'bn'
   )
+  const {
+  user,
+  loading: authLoading,
+  role,
+  roleLoading,
+  signOut,
+} = useAuth();
   const [portal, setPortal] = useState<Portal>('student')
   const [page, setPage] = useState<Page>('overview')
   const [selectedClass, setSelectedClass] = useState(10)
