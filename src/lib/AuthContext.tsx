@@ -14,16 +14,25 @@ import type {
 
 import { supabase } from "./supabase";
 
+export type UserRole =
+  | "student"
+  | "teacher"
+  | "admin"
+  | "super_admin"
+  | null;
+
 interface AuthContextType {
   user: User | null;
   session: Session | null;
+  role: UserRole;
   loading: boolean;
+  roleLoading: boolean;
   signOut: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(
-  undefined
-);
+const AuthContext = createContext<
+  AuthContextType | undefined
+>(undefined);
 
 export function AuthProvider({
   children,
@@ -32,34 +41,44 @@ export function AuthProvider({
 }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
 
+  const [role, setRole] = useState<UserRole>(null);
+  const [loading, setLoading] = useState(true);
+  const [roleLoading, setRoleLoading] = useState(false);
+
+  // Authentication session
   useEffect(() => {
     let mounted = true;
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, currentSession) => {
+    async function loadSession() {
+      const {
+        data,
+        error,
+      } = await supabase.auth.getSession();
+
       if (!mounted) return;
 
-      setSession(currentSession);
-      setUser(currentSession?.user ?? null);
-      setLoading(false);
-    });
+      if (error) {
+        console.error("Session error:", error);
+      }
 
-    supabase.auth
-      .getSession()
-      .then(({ data, error }) => {
+      setSession(data.session);
+      setUser(data.session?.user ?? null);
+      setLoading(false);
+    }
+
+    loadSession();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(
+      (_event, currentSession) => {
         if (!mounted) return;
 
-        if (error) {
-          console.error("Session error:", error);
-        }
-
-        setSession(data.session);
-        setUser(data.session?.user ?? null);
-        setLoading(false);
-      });
+        setSession(currentSession);
+        setUser(currentSession?.user ?? null);
+      }
+    );
 
     return () => {
       mounted = false;
@@ -67,10 +86,68 @@ export function AuthProvider({
     };
   }, []);
 
+  // Load verified database role
+  useEffect(() => {
+    let active = true;
+
+    async function loadRole() {
+      if (!user) {
+        setRole(null);
+        setRoleLoading(false);
+        return;
+      }
+
+      setRoleLoading(true);
+
+      const { data, error } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id);
+
+      if (!active) return;
+
+      if (error) {
+        console.error("Role loading error:", error);
+        setRole(null);
+      } else {
+        const roles = (data ?? []).map(
+          (item) => item.role as UserRole
+        );
+
+        const priority: UserRole[] = [
+          "super_admin",
+          "admin",
+          "teacher",
+          "student",
+        ];
+
+        const actualRole =
+          priority.find((item) =>
+            roles.includes(item)
+          ) ?? null;
+
+        setRole(actualRole);
+      }
+
+      setRoleLoading(false);
+    }
+
+    loadRole();
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  // Real logout
   async function signOut() {
     const { error } = await supabase.auth.signOut();
 
     if (error) throw error;
+
+    setUser(null);
+    setSession(null);
+    setRole(null);
   }
 
   return (
@@ -78,7 +155,9 @@ export function AuthProvider({
       value={{
         user,
         session,
+        role,
         loading,
+        roleLoading,
         signOut,
       }}
     >
