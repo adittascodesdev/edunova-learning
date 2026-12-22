@@ -17,6 +17,8 @@ import {
   Activity, BookCheck, MonitorPlay, CircleUserRound
 } from 'lucide-react'
 
+import { testSupabaseConnection } from './lib/testConnection'
+
 type Theme = 'light' | 'dark' | 'purple' | 'emerald'
 type Language = 'bn' | 'en'
 type Portal = 'student' | 'teacher' | 'admin'
@@ -95,6 +97,13 @@ function App() {
   useEffect(() => {
     localStorage.setItem('edunova-language', language)
   }, [language])
+
+  // Supabase connection test
+  useEffect(() => {
+    testSupabaseConnection()
+  }, [])
+
+
 
   const t = (bnText: string, enText: string) => bn ? bnText : enText
 
